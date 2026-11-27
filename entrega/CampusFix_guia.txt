@@ -1,0 +1,31 @@
+CampusFix para Android
+
+Abra el archivo CampusFix.apk en su dispositivo Android, pulse «Instalar» y, al terminar, abra CampusFix con conexión a internet.
+
+CUENTAS DE ACCESO
+Rol | Correo | Contraseña
+Administrador | admin@campusfix.com | admin123!
+Técnico | tecnico@campusfix.com | tecnico123!
+Reportante | reportante@gmail.com | reportante123!
+
+1. REPORTANTE — Crear una incidencia
+Inicie sesión con la cuenta de reportante. Si desea probar el registro, pulse «Registrarme como reportante», ingrese su nombre, un correo que aún no esté registrado y una contraseña. Pulse «Crear cuenta».
+
+En «Incidencias», pulse «Nueva incidencia». Puede utilizar estos datos de prueba:
+  Título: Proyector sin señal
+  Descripción: El proyector enciende, pero no muestra imagen.
+  Ubicación: Aula 2
+Seleccione una categoría y elija prioridad Media para que el técnico pueda aceptar el caso directamente. Pulse «Enviar reporte». Anote el código CF que aparece y cierre sesión. Este código le permitirá encontrar la misma incidencia con las otras cuentas.
+
+2. TÉCNICO — Atender y resolver la incidencia
+Inicie sesión con la cuenta de técnico. Busque el código CF, abra la incidencia y pulse «Aceptar». Compruebe que el estado cambie a «En atención».
+
+En «Seguimiento y evidencias», escriba «Se está revisando el cable HDMI» y pulse «Publicar seguimiento». Luego pulse «Registrar solución», escriba «Se reemplazó el cable HDMI y el proyector volvió a mostrar imagen» y adjunte una foto si corresponde. Confirme y compruebe que el estado sea «Resuelta». Cierre sesión.
+
+3. ADMINISTRADOR — Revisar y cerrar el caso
+Inicie sesión con la cuenta de administrador y abra la incidencia con el mismo código CF. Revise el historial, el seguimiento y la solución del técnico. Pulse «Cerrar caso», escriba el motivo del cierre y confirme. Verifique que la incidencia aparezca como «Cerrada».
+
+4. ASIGNACIÓN POR PRIORIDAD — Asignar una incidencia de prioridad alta
+Cierre sesión. Como reportante, cree una segunda incidencia, seleccione prioridad Alta y anote su código CF. Cierre sesión e ingrese como administrador. Abra el nuevo caso, pulse «Asignar a otra persona», seleccione al técnico y confirme. También puede pulsar «Aceptar» si desea atenderlo personalmente.
+
+El técnico puede aceptar directamente incidencias disponibles de prioridad Baja o Media. Las de prioridad Alta o Crítica requieren la intervención del administrador.
