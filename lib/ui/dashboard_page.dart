@@ -88,7 +88,9 @@ class DashboardPage extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text('${names[e.key] ?? e.key} · ${e.value}'),
+                                Text(
+                                  '${names[e.key] ?? (s.connectionState == ConnectionState.waiting ? 'Cargando…' : 'Categoría no disponible')} · ${e.value}',
+                                ),
                                 const SizedBox(height: 8),
                                 LinearProgressIndicator(
                                   value: data.total == 0

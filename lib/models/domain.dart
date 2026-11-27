@@ -1,5 +1,24 @@
 /// Roles persistidos en Firestore. El registro público siempre crea reportantes.
-enum UserRole { reportante, tecnico, administrador }
+enum UserRole {
+  reportante,
+  tecnico,
+  administrador;
+
+  String get label => switch (this) {
+    reportante => 'Reportante',
+    tecnico => 'Técnico',
+    administrador => 'Administrador',
+  };
+}
+
+String priorityLabel(String value) =>
+    const {
+      'baja': 'Baja',
+      'media': 'Media',
+      'alta': 'Alta',
+      'critica': 'Crítica',
+    }[value] ??
+    'Sin especificar';
 
 /// Contrato de estados del proceso; REPORTADA es el resultado de REPORTAR.
 enum IncidentStatus {
@@ -24,6 +43,11 @@ enum IncidentStatus {
     cancelada: 'CANCELADA',
     reabierta: 'REABIERTA',
   }[this]!;
+  String get displayLabel {
+    final words = label.toLowerCase().replaceAll('_', ' ');
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
   bool get isOpen => !{resuelta, cerrada, rechazada, cancelada}.contains(this);
 }
 

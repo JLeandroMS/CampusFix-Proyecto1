@@ -18,6 +18,13 @@ class CatalogService {
       .map(
         (s) => s.docs.map((d) => UserProfile.fromMap(d.id, d.data())).toList(),
       );
+  Stream<List<UserProfile>> staff() => db
+      .collection('users')
+      .where('role', whereIn: ['tecnico', 'administrador'])
+      .snapshots()
+      .map(
+        (s) => s.docs.map((d) => UserProfile.fromMap(d.id, d.data())).toList(),
+      );
   Future<void> saveCategory(String? id, String name, bool active) => db
       .collection('categories')
       .doc(id)

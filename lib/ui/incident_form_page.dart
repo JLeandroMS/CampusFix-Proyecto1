@@ -25,6 +25,7 @@ class _IncidentFormPageState extends State<IncidentFormPage> {
       location = TextEditingController();
   final photos = <XFile>[];
   String? category;
+  String priority = 'media';
   @override
   void dispose() {
     submission.dispose();
@@ -46,6 +47,7 @@ class _IncidentFormPageState extends State<IncidentFormPage> {
         description: description.text,
         categoryId: category!,
         location: location.text,
+        priority: priority,
       );
       createdId = id;
       // El reporte ya existe: fallar en una foto nunca vuelve a crear la incidencia.
@@ -108,7 +110,7 @@ class _IncidentFormPageState extends State<IncidentFormPage> {
                         controller: title,
                         maxLength: 120,
                         decoration: const InputDecoration(labelText: 'Título'),
-                        validator: (v) => requiredText(v, 5, 120),
+                        validator: (v) => requiredText(v, 3, 120),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -119,7 +121,7 @@ class _IncidentFormPageState extends State<IncidentFormPage> {
                         decoration: const InputDecoration(
                           labelText: 'Descripción',
                         ),
-                        validator: (v) => requiredText(v, 10, 3000),
+                        validator: (v) => requiredText(v, 3, 3000),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -129,6 +131,30 @@ class _IncidentFormPageState extends State<IncidentFormPage> {
                           labelText: 'Ubicación (edificio, aula o referencia)',
                         ),
                         validator: (v) => requiredText(v, 3, 200),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Prioridad',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final level in const [
+                            'baja',
+                            'media',
+                            'alta',
+                            'critica',
+                          ])
+                            ChoiceChip(
+                              label: Text(priorityLabel(level)),
+                              selected: priority == level,
+                              onSelected: submission.busy
+                                  ? null
+                                  : (_) => setState(() => priority = level),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       StreamBuilder<List<Category>>(

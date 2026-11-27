@@ -6,33 +6,36 @@ class IncidentPolicy {
   static List<IncidentStatus> allowed(Incident i, UserProfile u) {
     final s = i.status;
     final result = <IncidentStatus>[];
-    if (u.role == UserRole.administrador) {
-      result.addAll(switch (s) {
-        IncidentStatus.reportada => [
-          IncidentStatus.enRevision,
-          IncidentStatus.rechazada,
-        ],
-        IncidentStatus.enRevision => [
-          IncidentStatus.asignada,
-          IncidentStatus.rechazada,
-        ],
-        IncidentStatus.reabierta => [
-          IncidentStatus.asignada,
-          IncidentStatus.rechazada,
-        ],
-        IncidentStatus.asignada ||
-        IncidentStatus.enAtencion => [IncidentStatus.asignada],
-        IncidentStatus.resuelta => [
-          IncidentStatus.cerrada,
-          IncidentStatus.reabierta,
-        ],
-        IncidentStatus.cerrada => [IncidentStatus.reabierta],
-        _ => <IncidentStatus>[],
-      });
+    final admin = u.role == UserRole.administrador;
+    final staff = admin || u.role == UserRole.tecnico;
+    final pending = [
+      IncidentStatus.reportada,
+      IncidentStatus.enRevision,
+      IncidentStatus.reabierta,
+    ].contains(s);
+    final ordinary = ['baja', 'media'].contains(i.priority);
+    final mine = i.technicianId == u.id;
+    if (staff && pending && i.technicianId == null && (admin || ordinary)) {
+      result.add(IncidentStatus.enAtencion);
+      result.add(IncidentStatus.asignada);
     }
-    if (u.role == UserRole.tecnico && i.technicianId == u.id) {
-      if (s == IncidentStatus.asignada) result.add(IncidentStatus.enAtencion);
-      if (s == IncidentStatus.enAtencion) result.add(IncidentStatus.resuelta);
+    if (staff && mine && s == IncidentStatus.asignada) {
+      result.add(IncidentStatus.enAtencion);
+    }
+    if (staff && mine && s == IncidentStatus.enAtencion) {
+      result.add(IncidentStatus.resuelta);
+    }
+    if ([IncidentStatus.asignada, IncidentStatus.enAtencion].contains(s) &&
+        (admin || (staff && mine && ordinary))) {
+      result.add(IncidentStatus.asignada);
+    }
+    if (admin && pending) result.add(IncidentStatus.rechazada);
+    if (admin && s == IncidentStatus.resuelta) {
+      result.add(IncidentStatus.cerrada);
+    }
+    if (admin &&
+        [IncidentStatus.resuelta, IncidentStatus.cerrada].contains(s)) {
+      result.add(IncidentStatus.reabierta);
     }
     if (i.creatorId == u.id &&
         [IncidentStatus.reportada, IncidentStatus.enRevision].contains(s)) {
@@ -51,9 +54,9 @@ class IncidentPolicy {
     if (!allowed(i, u).contains(target)) {
       throw StateError('Transición no autorizada.');
     }
-    if (note.trim().length < 10 || note.trim().length > 2000) {
+    if (note.trim().length < 3 || note.trim().length > 2000) {
       throw ArgumentError(
-        'Escriba un motivo o solución de 10 a 2000 caracteres.',
+        'Escriba un motivo o solución de 3 a 2000 caracteres.',
       );
     }
   }

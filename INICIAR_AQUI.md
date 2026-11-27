@@ -2,6 +2,18 @@
 
 Proyecto IF0009 · Universidad de Costa Rica, Sede del Sur · II Ciclo 2026.
 
+## Actualizar una instalación existente
+
+Conserva tu archivo local `config/firebase.json`. Antes de usar esta versión con tu proyecto publicado, ejecuta desde la carpeta del proyecto:
+
+```sh
+flutter pub get
+flutter build web --release --dart-define-from-file=config/firebase.json
+firebase deploy --only "firestore:rules,firestore:indexes,storage,hosting" --project campusfix-19d22
+```
+
+Las reglas permiten compartir el nombre con los participantes de cada incidencia. En casos anteriores, el administrador puede ver los nombres del directorio. Los demás usuarios verán «Nombre no disponible» si el caso todavía no tiene registrado ese nombre. Si tu cuenta contiene un nombre de prueba, corrígelo en **Mi perfil**.
+
 ## Qué recibes y qué falta verificar
 
 La aplicación compiló correctamente con Flutter 3.47.7 / Dart 3.13.5. `flutter analyze` terminó sin incidencias y las 8 pruebas Flutter pasaron. También se aprobaron 28 pruebas de reglas Firebase y 12 comprobaciones independientes de dominio. Los resultados están en `docs/PRUEBAS.md`. La publicación real requiere conectar tu proyecto Firebase.

@@ -9,6 +9,23 @@ String? requiredText(String? value, int min, int max) {
       : null;
 }
 
+String? validatePersonName(String? value) {
+  final lengthError = requiredText(value, 3, 80);
+  if (lengthError != null) return lengthError;
+  final valid = RegExp(r"^[\p{L}][\p{L}\p{M} .’'-]*$", unicode: true);
+  return valid.hasMatch(value!.trim())
+      ? null
+      : 'Escriba su nombre sin números ni símbolos especiales.';
+}
+
+String personLabel(
+  String name,
+  String id, {
+  String fallback = 'Nombre pendiente',
+}) => name.trim() != id && validatePersonName(name) == null
+    ? name.trim()
+    : fallback;
+
 String dateLabel(dynamic timestamp) {
   final DateTime? date = timestamp is DateTime
       ? timestamp
@@ -26,22 +43,36 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge(this.status, {super.key});
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      IncidentStatus.resuelta || IncidentStatus.cerrada => Colors.teal,
-      IncidentStatus.rechazada || IncidentStatus.cancelada => Colors.red,
-      IncidentStatus.enAtencion => Colors.blue,
-      _ => Colors.orange,
+    final colors = Theme.of(context).colorScheme;
+    final (background, foreground, icon) = switch (status) {
+      IncidentStatus.resuelta || IncidentStatus.cerrada => (
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+        Icons.check_circle_outline,
+      ),
+      IncidentStatus.rechazada || IncidentStatus.cancelada => (
+        colors.errorContainer,
+        colors.onErrorContainer,
+        Icons.block,
+      ),
+      IncidentStatus.asignada || IncidentStatus.enAtencion => (
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
+        Icons.build_outlined,
+      ),
+      _ => (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+        Icons.schedule,
+      ),
     };
     return Chip(
       side: BorderSide.none,
-      backgroundColor: color.withValues(alpha: .13),
+      backgroundColor: background,
+      avatar: Icon(icon, size: 16, color: foreground),
       label: Text(
-        status.label.replaceAll('_', ' '),
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
+        status.displayLabel,
+        style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -54,6 +85,9 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     elevation: 0,
-    child: Padding(padding: const EdgeInsets.all(24), child: child),
+    child: Padding(
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 24),
+      child: child,
+    ),
   );
 }

@@ -42,34 +42,72 @@ class _IncidentListPageState extends State<IncidentListPage> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 20,
-            runSpacing: 16,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Cuidemos nuestro campus',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.user.role == UserRole.tecnico
-                        ? 'Tus incidencias asignadas y reportes propios.'
-                        : 'Cada reporte es el inicio de una mejora.',
-                  ),
-                ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff332555), Color(0xff715baa)],
               ),
-              FilledButton.icon(
-                onPressed: () => setState(() => creating = true),
-                icon: const Icon(Icons.add),
-                label: const Text('Nueva incidencia'),
-              ),
-            ],
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  right: -8,
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.layers_outlined,
+                      size: 100,
+                      color: Colors.white.withValues(alpha: .085),
+                    ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.account_balance_outlined,
+                      color: Color(0xffd7c6fa),
+                      size: 30,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Cuidemos nuestro campus',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(switch (widget.user.role) {
+                      UserRole.tecnico =>
+                        'Tus reportes, trabajos asignados y casos disponibles de prioridad baja o media.',
+                      UserRole.administrador =>
+                        'Seguimiento de las incidencias de todas las áreas.',
+                      UserRole.reportante =>
+                        'Consulta el avance de tus reportes.',
+                    }, style: const TextStyle(color: Color(0xfff2ebff))),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xff453364),
+                      ),
+                      onPressed: () => setState(() => creating = true),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Nueva incidencia'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
           Panel(
@@ -87,75 +125,24 @@ class _IncidentListPageState extends State<IncidentListPage> {
                   },
                 ),
                 const SizedBox(height: 16),
-                StreamBuilder<List<Category>>(
-                  stream: context.read<CatalogService>().categories(),
-                  builder: (context, snapshot) {
-                    final categories = snapshot.data ?? <Category>[];
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        _filter(
-                          'Categoría',
+                if (MediaQuery.sizeOf(context).width < 600)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.tune),
+                    title: const Text('Filtrar reportes'),
+                    subtitle:
+                        [
                           state.category,
-                          {
-                            '': 'Todas',
-                            for (final c in categories) c.id: c.name,
-                          },
-                          (v) {
-                            state.category = v;
-                            state.refreshFilters();
-                          },
-                        ),
-                        _filter(
-                          'Estado',
                           state.status,
-                          {
-                            '': 'Todos',
-                            for (final s in IncidentStatus.values)
-                              s.name: s.label,
-                          },
-                          (v) {
-                            state.status = v;
-                            state.refreshFilters();
-                          },
-                        ),
-                        _filter(
-                          'Prioridad',
                           state.priority,
-                          const {
-                            '': 'Todas',
-                            'baja': 'Baja',
-                            'media': 'Media',
-                            'alta': 'Alta',
-                            'critica': 'Crítica',
-                          },
-                          (v) {
-                            state.priority = v;
-                            state.refreshFilters();
-                          },
-                        ),
-                        if (widget.user.role == UserRole.administrador)
-                          StreamBuilder<List<UserProfile>>(
-                            stream: context.read<CatalogService>().users(),
-                            builder: (context, s) => _filter(
-                              'Responsable',
-                              state.technician,
-                              {
-                                '': 'Todos',
-                                for (final u in s.data ?? <UserProfile>[])
-                                  u.id: u.name,
-                              },
-                              (v) {
-                                state.technician = v;
-                                state.refreshFilters();
-                              },
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
+                          state.technician,
+                        ].any((v) => v.isNotEmpty)
+                        ? const Text('Hay filtros activos')
+                        : null,
+                    children: [_filters(state)],
+                  )
+                else
+                  _filters(state),
               ],
             ),
           ),
@@ -186,45 +173,162 @@ class _IncidentListPageState extends State<IncidentListPage> {
                 'No hay incidencias que coincidan. Cree un reporte o cambie los filtros.',
               ),
             ),
-          for (final i in state.filtered)
-            Card(
-              elevation: 0,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => setState(() => selected = i.id),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 16,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            i.code,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 1080
+                  ? 3
+                  : constraints.maxWidth >= 620
+                  ? 2
+                  : 1;
+              final width =
+                  (constraints.maxWidth - (columns - 1) * 12) / columns;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  for (final i in state.filtered)
+                    SizedBox(
+                      width: width,
+                      child: Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => setState(() => selected = i.id),
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        i.code,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelLarge
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                            ),
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 18,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  i.title,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.place_outlined, size: 16),
+                                    const SizedBox(width: 4),
+                                    Expanded(child: Text(i.location)),
+                                  ],
+                                ),
+                                const Divider(height: 24),
+                                Wrap(
+                                  spacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    StatusBadge(i.status),
+                                    Text(
+                                      'Prioridad: ${priorityLabel(i.priority)}',
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  dateLabel(i.createdAt),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
                           ),
-                          StatusBadge(i.status),
-                          Text('Prioridad ${i.priority}'),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        i.title,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text('${i.location} · ${dateLabel(i.createdAt)}'),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
   }
+
+  Widget _filters(IncidentState state) => StreamBuilder<List<Category>>(
+    stream: context.read<CatalogService>().categories(),
+    builder: (context, snapshot) {
+      final categories = snapshot.data ?? <Category>[];
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          _filter(
+            'Categoría',
+            state.category,
+            {'': 'Todas', for (final c in categories) c.id: c.name},
+            (v) {
+              state.category = v;
+              state.refreshFilters();
+            },
+          ),
+          _filter(
+            'Estado',
+            state.status,
+            {
+              '': 'Todos',
+              for (final s in IncidentStatus.values) s.name: s.displayLabel,
+            },
+            (v) {
+              state.status = v;
+              state.refreshFilters();
+            },
+          ),
+          _filter(
+            'Prioridad',
+            state.priority,
+            const {
+              '': 'Todas',
+              'baja': 'Baja',
+              'media': 'Media',
+              'alta': 'Alta',
+              'critica': 'Crítica',
+            },
+            (v) {
+              state.priority = v;
+              state.refreshFilters();
+            },
+          ),
+          if (widget.user.role == UserRole.administrador)
+            StreamBuilder<List<UserProfile>>(
+              stream: context.read<CatalogService>().users(),
+              builder: (context, s) => _filter(
+                'Responsable',
+                state.technician,
+                {
+                  '': 'Todos',
+                  for (final u in s.data ?? <UserProfile>[])
+                    if (u.role == UserRole.tecnico || u.id == state.technician)
+                      u.id: personLabel(u.name, u.id, fallback: u.email),
+                },
+                (v) {
+                  state.technician = v;
+                  state.refreshFilters();
+                },
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   Widget _filter(
     String label,
@@ -232,7 +336,7 @@ class _IncidentListPageState extends State<IncidentListPage> {
     Map<String, String> entries,
     ValueChanged<String> change,
   ) => SizedBox(
-    width: 210,
+    width: MediaQuery.sizeOf(context).width < 600 ? double.infinity : 210,
     child: DropdownButtonFormField<String>(
       key: ValueKey('$label-$value-${entries.length}'),
       initialValue: entries.containsKey(value) ? value : '',

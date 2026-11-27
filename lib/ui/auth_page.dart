@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 
@@ -77,19 +78,31 @@ class _AuthPageState extends State<AuthPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.other_houses_outlined,
-                    size: 48,
-                    color: Color(0xff176b5b),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(
+                        Icons.layers_outlined,
+                        size: 34,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'CampusFix',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineLarge,
+                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -1.4,
+                    ),
                   ),
                   const Text(
-                    'Un campus mejor, reporte a reporte.',
+                    'Gestión de incidencias del campus',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
@@ -104,12 +117,16 @@ class _AuthPageState extends State<AuthPage> {
                       decoration: const InputDecoration(
                         labelText: 'Nombre completo',
                       ),
-                      validator: (v) => requiredText(v, 2, 80),
+                      textCapitalization: TextCapitalization.words,
+                      validator: validatePersonName,
                     ),
                     const SizedBox(height: 16),
                   ],
                   TextFormField(
                     controller: _email,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                    ],
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     decoration: const InputDecoration(
@@ -143,8 +160,10 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                       ),
                     ),
-                    validator: (v) => (v?.length ?? 0) < (_register ? 8 : 1)
-                        ? 'La contraseña requiere ${_register ? 8 : 1} caracteres como mínimo.'
+                    validator: (v) =>
+                        (v?.replaceAll(RegExp(r'\s'), '').length ?? 0) <
+                            (_register ? 8 : 1)
+                        ? 'La contraseña requiere ${_register ? 8 : 1} caracteres sin contar espacios.'
                         : null,
                   ),
                   if (_error != null)

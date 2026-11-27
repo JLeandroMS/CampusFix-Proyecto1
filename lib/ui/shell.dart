@@ -8,6 +8,7 @@ import 'incident_list_page.dart';
 import 'dashboard_page.dart';
 import 'admin_page.dart';
 import 'profile_page.dart';
+import 'common.dart';
 
 /// Navegación según rol con lateral en escritorio y menú en tablet.
 class Shell extends StatefulWidget {
@@ -44,10 +45,15 @@ class _ShellState extends State<Shell> {
       children: [
         const SizedBox(height: 28),
         const ListTile(
-          leading: Icon(Icons.other_houses_outlined),
-          title: Text(
-            'CampusFix',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
+          leading: CircleAvatar(child: Icon(Icons.layers_outlined)),
+          title: FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'CampusFix',
+              maxLines: 1,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22),
+            ),
           ),
           subtitle: Text('Servicios del campus'),
         ),
@@ -71,8 +77,8 @@ class _ShellState extends State<Shell> {
           ),
         const Spacer(),
         ListTile(
-          title: Text(widget.user.name),
-          subtitle: Text(widget.user.role.name),
+          title: Text(personLabel(widget.user.name, widget.user.id)),
+          subtitle: Text(widget.user.role.label),
         ),
         const SizedBox(height: 16),
       ],
@@ -95,10 +101,31 @@ class _ShellState extends State<Shell> {
           const SizedBox(width: 16),
         ],
       ),
-      drawer: wide ? null : Drawer(child: navigation(true)),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: page,
+              onDestinationSelected: (value) => setState(() => page = value),
+              destinations: [
+                for (var i = 0; i < labels.length; i++)
+                  NavigationDestination(
+                    icon: Icon(icons[i]),
+                    label: switch (labels[i]) {
+                      'Administración' => 'Administrar',
+                      'Dashboard' => 'Resumen',
+                      _ => labels[i],
+                    },
+                  ),
+              ],
+            ),
       body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (wide) SizedBox(width: 250, child: navigation(false)),
+          if (wide)
+            Material(
+              color: Theme.of(context).colorScheme.surface,
+              child: SizedBox(width: 230, child: navigation(false)),
+            ),
           Expanded(child: views[page]),
         ],
       ),

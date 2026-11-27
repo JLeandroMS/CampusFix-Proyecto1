@@ -115,14 +115,46 @@ class CampusFixApp extends StatelessWidget {
     fontFamily: 'CampusSans',
     brightness: brightness,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: const Color(0xff176b5b),
+      seedColor: const Color(0xff6651ab),
       brightness: brightness,
     ),
     scaffoldBackgroundColor: brightness == Brightness.light
-        ? const Color(0xfff5f7fa)
-        : const Color(0xff101b20),
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
+        ? const Color(0xfff7f5f1)
+        : const Color(0xff191721),
+    cardTheme: CardThemeData(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      elevation: 0,
+      color: brightness == Brightness.light
+          ? Colors.white
+          : const Color(0xff25222f),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: brightness == Brightness.light
+              ? const Color(0xffdfdcd6)
+              : const Color(0xff454050),
+        ),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: brightness == Brightness.light
+              ? const Color(0xffd5d0dd)
+              : const Color(0xff666074),
+        ),
+      ),
+      fillColor: brightness == Brightness.light
+          ? const Color(0xfffaf9fc)
+          : const Color(0xff302c39),
       filled: true,
     ),
     appBarTheme: const AppBarTheme(centerTitle: false),

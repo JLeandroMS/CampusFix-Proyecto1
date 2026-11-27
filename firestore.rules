@@ -6,13 +6,16 @@ service cloud.firestore {
     function role() { return get(/databases/$(database)/documents/users/$(me())).data.role; }
     function admin() { return signed() && role() == 'administrador'; }
     function text(s, min, max) { return s is string && s.size() >= min && s.size() <= max; }
-    function visible(d) { return signed() && (admin() || d.creatorId == me() || (role() == 'tecnico' && d.technicianId == me())); }
+    function pending(d) { return d.technicianId == null && d.status in ['reportada','enRevision','reabierta']; }
+    function ordinary(d) { return d.priority in ['baja','media']; }
+    function queued(d) { return role() == 'tecnico' && ordinary(d) && pending(d); }
+    function visible(d) { return signed() && (admin() || queued(d) || d.creatorId == me() || (role() == 'tecnico' && d.technicianId == me())); }
     function activeCategory(id) { return id is string && get(/databases/$(database)/documents/categories/$(id)).data.active == true; }
-    function technician(id) { return id is string && get(/databases/$(database)/documents/users/$(id)).data.role == 'tecnico'; }
+    function technician(id) { return id is string && get(/databases/$(database)/documents/users/$(id)).data.role in ['tecnico','administrador']; }
     function priority(p) { return p in ['baja', 'media', 'alta', 'critica']; }
     function validIncident(d) {
       return d.keys().hasOnly(['number','title','description','categoryId','location','priority','status','creatorId','technicianId','revision','createdAt','updatedAt'])
-        && text(d.title,5,120) && text(d.description,10,3000) && text(d.location,3,200)
+        && text(d.title,3,120) && text(d.description,3,3000) && text(d.location,3,200)
         && priority(d.priority) && d.number is int && d.number > 0 && d.revision is int;
     }
     // Requiere evento nuevo y coincidente en la misma operación atómica.
@@ -24,27 +27,29 @@ service cloud.firestore {
         && e.categoryId == d.categoryId && e.priority == d.priority;
     }
     function transition(a,b) {
-      return (admin() && (
+      return ((admin() || queued(a)) && pending(a) && b.status == 'enAtencion' && b.technicianId == me()) ||
+        ((admin() || queued(a) || (role() == 'tecnico' && ordinary(a) && a.technicianId == me())) && a.status in ['reportada','enRevision','reabierta','asignada','enAtencion'] && b.status == 'asignada' && technician(b.technicianId)) ||
+        (admin() && (
         (a.status == 'reportada' && b.status in ['enRevision','rechazada']) ||
         (a.status in ['enRevision','reabierta'] && b.status in ['asignada','rechazada']) ||
         (a.status in ['asignada','enAtencion'] && b.status == 'asignada') ||
         (a.status == 'resuelta' && b.status in ['cerrada','reabierta']) ||
         (a.status == 'cerrada' && b.status == 'reabierta') ||
-        (a.status in ['enRevision','reabierta'] && b.status == a.status))) ||
-        (role() == 'tecnico' && a.technicianId == me() && (
+        (a.status in ['reportada','enRevision','reabierta'] && b.status == a.status))) ||
+        (role() in ['tecnico','administrador'] && a.technicianId == me() && (
           (a.status == 'asignada' && b.status == 'enAtencion') ||
           (a.status == 'enAtencion' && b.status == 'resuelta'))) ||
         (a.creatorId == me() && a.status in ['reportada','enRevision'] && b.status == 'cancelada');
     }
     match /users/{uid} {
-      allow get: if signed() && (uid == me() || admin());
-      allow list: if admin();
+      allow get: if signed() && (uid == me() || admin() || (role() == 'tecnico' && resource.data.role in ['tecnico','administrador']));
+      allow list: if admin() || (signed() && role() == 'tecnico' && resource.data.role in ['tecnico','administrador']);
       allow create: if signed() && uid == me()
         && request.resource.data.keys().hasOnly(['name','email','role'])
         && request.resource.data.role == 'reportante'
         && request.resource.data.email == request.auth.token.email
-        && text(request.resource.data.name,2,80);
-      allow update: if signed() && text(request.resource.data.name,2,80) && (
+        && text(request.resource.data.name,3,80);
+      allow update: if signed() && text(request.resource.data.name,3,80) && (
         (uid == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])) ||
         (admin() && uid != me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
           && request.resource.data.role in ['reportante','tecnico','administrador']));
@@ -53,7 +58,7 @@ service cloud.firestore {
     match /categories/{id} {
       allow read: if signed();
       allow create, update: if admin() && request.resource.data.keys().hasOnly(['name','active'])
-        && text(request.resource.data.name,2,80) && request.resource.data.active is bool;
+        && text(request.resource.data.name,3,80) && request.resource.data.active is bool;
       allow delete: if false;
     }
     match /counters/incidents {
@@ -70,7 +75,7 @@ service cloud.firestore {
       allow read: if visible(resource.data);
       allow create: if signed() && validIncident(request.resource.data)
         && request.resource.data.creatorId == me() && request.resource.data.status == 'reportada'
-        && request.resource.data.technicianId == null && request.resource.data.priority == 'media'
+        && request.resource.data.technicianId == null
         && request.resource.data.revision == 0 && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time && activeCategory(request.resource.data.categoryId)
         && getAfter(/databases/$(database)/documents/counters/incidents).data.lastId == id
@@ -80,21 +85,34 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoryId','priority','status','technicianId','revision','updatedAt'])
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.updatedAt == request.time && transition(resource.data,request.resource.data)
-        && (request.resource.data.categoryId == resource.data.categoryId || (admin() && resource.data.status in ['enRevision','reabierta'] && activeCategory(request.resource.data.categoryId)))
-        && (request.resource.data.priority == resource.data.priority || (admin() && resource.data.status in ['enRevision','reabierta']))
+        && (request.resource.data.categoryId == resource.data.categoryId || (admin() && resource.data.status in ['reportada','enRevision','reabierta'] && activeCategory(request.resource.data.categoryId)))
+        && (request.resource.data.priority == resource.data.priority || (admin() && resource.data.status in ['reportada','enRevision','reabierta']))
         && (request.resource.data.technicianId == resource.data.technicianId ||
-          (admin() && request.resource.data.status == 'asignada' && technician(request.resource.data.technicianId)) ||
+          (request.resource.data.status == 'enAtencion' && request.resource.data.technicianId == me()) ||
+          (request.resource.data.status == 'asignada' && technician(request.resource.data.technicianId)) ||
           (admin() && request.resource.data.status == 'reabierta' && request.resource.data.technicianId == null))
         && (request.resource.data.status != 'reabierta' || request.resource.data.technicianId == null)
         && (request.resource.data.status != 'asignada' || (technician(request.resource.data.technicianId) && activeCategory(request.resource.data.categoryId)))
         && audited(id,request.resource.data);
       allow delete: if false;
+      match /participants/{uid} {
+        allow read: if visible(get(/databases/$(database)/documents/incidents/$(id)).data);
+        allow create, update: if signed()
+          && (visible(getAfter(/databases/$(database)/documents/incidents/$(id)).data) ||
+              (exists(/databases/$(database)/documents/incidents/$(id)) && visible(get(/databases/$(database)/documents/incidents/$(id)).data)
+               && getAfter(/databases/$(database)/documents/incidents/$(id)).data.updatedAt == request.time))
+          && (uid == me() || (admin() && uid == getAfter(/databases/$(database)/documents/incidents/$(id)).data.creatorId)
+            || (role() in ['administrador','tecnico'] && uid == getAfter(/databases/$(database)/documents/incidents/$(id)).data.technicianId))
+          && request.resource.data.keys().hasOnly(['name'])
+          && request.resource.data.name == get(/databases/$(database)/documents/users/$(uid)).data.name;
+      }
       match /events/{revision} {
         allow read: if visible(get(/databases/$(database)/documents/incidents/$(id)).data);
         allow create: if signed()
-          && request.resource.data.keys().hasOnly(['authorId','at','status','technicianId','note','categoryId','priority'])
+          && request.resource.data.keys().hasOnly(['authorId','at','status','technicianId','note','categoryId','priority','evidence'])
           && request.resource.data.authorId == me() && request.resource.data.at == request.time
-          && text(request.resource.data.note,10,2000)
+          && (!('evidence' in request.resource.data) || (request.resource.data.status == 'resuelta' && request.resource.data.evidence.matches('incidents/' + id + '/' + me() + '/[^/]+')))
+          && text(request.resource.data.note,3,2000)
           && revision == string(getAfter(/databases/$(database)/documents/incidents/$(id)).data.revision)
           && getAfter(/databases/$(database)/documents/incidents/$(id)).data.updatedAt == request.time
           && (!exists(/databases/$(database)/documents/incidents/$(id)) ||
@@ -104,7 +122,8 @@ service cloud.firestore {
       match /comments/{commentId} {
         allow read: if visible(get(/databases/$(database)/documents/incidents/$(id)).data);
         allow create: if visible(get(/databases/$(database)/documents/incidents/$(id)).data)
-          && get(/databases/$(database)/documents/incidents/$(id)).data.status in ['reportada','enRevision','asignada','enAtencion','resuelta','reabierta']
+          && get(/databases/$(database)/documents/incidents/$(id)).data.technicianId != null
+          && get(/databases/$(database)/documents/incidents/$(id)).data.status in ['asignada','enAtencion','resuelta']
           && request.resource.data.keys().hasOnly(['authorId','at','text','evidence'])
           && request.resource.data.authorId == me() && request.resource.data.at == request.time
           && text(request.resource.data.text,3,2000)

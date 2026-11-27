@@ -42,12 +42,20 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                  validator: (v) => requiredText(v, 2, 80),
+                  decoration: InputDecoration(
+                    labelText: 'Nombre',
+                    helperText:
+                        personLabel(widget.user.name, widget.user.id) ==
+                            'Nombre pendiente'
+                        ? 'Actualice el nombre que aparece en sus reportes.'
+                        : null,
+                  ),
+                  textCapitalization: TextCapitalization.words,
+                  validator: validatePersonName,
                 ),
                 const SizedBox(height: 16),
                 Text('Correo: ${widget.user.email}'),
-                Text('Rol: ${widget.user.role.name}'),
+                Text('Rol: ${widget.user.role.label}'),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: busy

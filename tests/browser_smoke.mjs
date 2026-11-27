@@ -61,23 +61,25 @@ try {
  await page.getByRole('button',{name:'Enviar reporte',exact:true}).click();
  await page.waitForTimeout(3000);
  console.log('REPORT',await page.locator('body').innerText());
- await page.getByRole('button',{name:'Revisar',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Aceptar',exact:true}).waitFor();
  const cases=(await getFirestore().collection('incidents').get()).docs;
  assert.equal(cases.length,1);assert.equal(cases[0].data().number,1);assert.equal(cases[0].data().status,'reportada');
  console.log('CREATE OK');
  await page.screenshot({path:shots+'/campusfix-report.png'});
  async function confirmChange(button,note){await page.getByRole('button',{name:button,exact:true}).click();await typeField('Motivo o detalle del cambio',note);await page.getByRole('button',{name:'Confirmar',exact:true}).click();}
- await confirmChange('Revisar','Reporte verificado por administración.');
- await page.getByRole('button',{name:'Clasificar',exact:true}).waitFor();
- console.log('REVIEW OK');
- await confirmChange('Clasificar','Se confirma categoría y prioridad del reporte.');
- await page.getByRole('button',{name:'Asignar técnico',exact:true}).click();
- await page.getByRole('button',{name:/Técnico responsable/}).evaluate(e=>e.click());
+ await page.getByRole('button',{name:'Aceptar',exact:true}).click();
+ await page.getByRole('button',{name:'Registrar solución',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Cambiar responsable',exact:true}).click();
+ await page.getByRole('button',{name:/Responsable/}).evaluate(e=>e.click());
  await page.getByText('Técnico de mantenimiento',{exact:true}).or(page.getByLabel('Técnico de mantenimiento',{exact:true})).first().click();
- await typeField('Motivo o detalle del cambio','Se asigna al técnico de mantenimiento.');
+
  await page.getByRole('button',{name:'Confirmar',exact:true}).click();
  await page.waitForTimeout(1000);
  const assigned=(await cases[0].ref.get()).data();assert.equal(assigned.status,'asignada');assert.equal(assigned.technicianId,'tecnico');
+ await page.getByText(/Responsable: Técnico de mantenimiento · Categoría: Iluminación/).first().waitFor();
+ const participants=cases[0].ref.collection('participants');
+ assert.equal((await participants.doc('admin').get()).get('name'),'Administrador');
+ assert.equal((await participants.doc('tecnico').get()).get('name'),'Técnico de mantenimiento');
  console.log('ASSIGN OK');
  await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
  await page.getByRole('textbox',{name:'Correo electrónico',exact:true}).waitFor();

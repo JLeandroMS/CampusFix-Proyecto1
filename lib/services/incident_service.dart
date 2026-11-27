@@ -21,6 +21,11 @@ class IncidentService {
         Filter.or(
           Filter('technicianId', isEqualTo: user.id),
           Filter('creatorId', isEqualTo: user.id),
+          Filter.and(
+            Filter('technicianId', isNull: true),
+            Filter('priority', whereIn: ['media', 'baja']),
+            Filter('status', whereIn: ['reportada', 'enRevision', 'reabierta']),
+          ),
         ),
       );
     }
@@ -37,12 +42,14 @@ class IncidentService {
     required String description,
     required String categoryId,
     required String location,
+    String priority = 'media',
   }) async {
     final ref = incidents.doc();
     final counter = db.doc('counters/incidents');
     await db.runTransaction((tx) async {
       final previous = await tx.get(counter);
       final number = ((previous.data()?['value'] as int?) ?? 0) + 1;
+      tx.set(ref.collection('participants').doc(user.id), {'name': user.name});
       tx.set(counter, {'value': number, 'lastId': ref.id});
       tx.set(ref, {
         'number': number,
@@ -50,7 +57,7 @@ class IncidentService {
         'description': description.trim(),
         'categoryId': categoryId,
         'location': location.trim(),
-        'priority': 'media',
+        'priority': priority,
         'status': 'reportada',
         'creatorId': user.id,
         'technicianId': null,
@@ -66,7 +73,7 @@ class IncidentService {
           null,
           'Incidencia registrada.',
           categoryId,
-          'media',
+          priority,
         ),
       );
     });
@@ -99,6 +106,7 @@ class IncidentService {
     String? technicianId,
     String? categoryId,
     String? priority,
+    String? evidence,
   }) async {
     final ref = incidents.doc(expected.id);
     await db.runTransaction((tx) async {
@@ -109,14 +117,15 @@ class IncidentService {
         );
       }
       // Clasificación sin transición: exclusivamente administrador y antes de asignar.
-      if (target == current.status) {
+      if (target == current.status && target != IncidentStatus.asignada) {
         if (user.role != UserRole.administrador ||
             ![
+              IncidentStatus.reportada,
               IncidentStatus.enRevision,
               IncidentStatus.reabierta,
               IncidentStatus.asignada,
             ].contains(target) ||
-            note.trim().length < 10) {
+            note.trim().length < 3) {
           throw StateError(
             'Clasifique en revisión o reabierta, o reasigne un caso asignado.',
           );
@@ -129,6 +138,22 @@ class IncidentService {
           : technicianId ?? current.technicianId;
       final category = categoryId ?? current.categoryId;
       final level = priority ?? current.priority;
+      final participants = ref.collection('participants');
+      final names = {user.id: user.name};
+      if (user.role != UserRole.reportante) {
+        for (final id in {
+          if (user.role == UserRole.administrador) current.creatorId,
+          tech,
+        }.whereType<String>()) {
+          if (names.containsKey(id)) continue;
+          final profile = await tx.get(db.collection('users').doc(id));
+          final name = profile.data()?['name'];
+          if (name is String) names[id] = name;
+        }
+      }
+      for (final entry in names.entries) {
+        tx.set(participants.doc(entry.key), {'name': entry.value});
+      }
       tx.update(ref, {
         'status': target.name,
         'technicianId': tech,
@@ -137,10 +162,10 @@ class IncidentService {
         'revision': current.revision + 1,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      tx.set(
-        ref.collection('events').doc('${current.revision + 1}'),
-        _event(user, target.name, tech, note, category, level),
-      );
+      tx.set(ref.collection('events').doc('${current.revision + 1}'), {
+        ..._event(user, target.name, tech, note, category, level),
+        if (evidence != null) 'evidence': evidence,
+      });
     });
   }
 
@@ -148,17 +173,27 @@ class IncidentService {
       incidents.doc(id).collection('events').orderBy('at').snapshots();
   Stream<QuerySnapshot<Map<String, dynamic>>> comments(String id) =>
       incidents.doc(id).collection('comments').orderBy('at').snapshots();
+  Stream<Map<String, String>> participantNames(String id) => incidents
+      .doc(id)
+      .collection('participants')
+      .snapshots()
+      .map((s) => {for (final doc in s.docs) doc.id: doc['name'] as String});
+
   Future<void> comment(
     String id,
     UserProfile user,
     String text, {
     String? evidence,
   }) async {
-    await incidents.doc(id).collection('comments').add({
+    final ref = incidents.doc(id);
+    final batch = db.batch();
+    batch.set(ref.collection('participants').doc(user.id), {'name': user.name});
+    batch.set(ref.collection('comments').doc(), {
       'authorId': user.id,
       'at': FieldValue.serverTimestamp(),
       'text': text.trim(),
       'evidence': evidence,
     });
+    await batch.commit();
   }
 }

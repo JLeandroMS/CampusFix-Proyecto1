@@ -22,11 +22,14 @@ beforeEach(async()=>{
     await setDoc(doc(d,'incidents/case/events/0'),event());
   });
 });
-async function change(uid,status,technicianId=null,note='Descripción suficiente del cambio.') {
+async function change(uid,status,technicianId=null,note='Descripción suficiente del cambio.',evidence=null) {
   const d=db(uid); const current=(await getDoc(doc(d,'incidents/case'))).data();
   const batch=writeBatch(d); const revision=current.revision+1;
   batch.update(doc(d,'incidents/case'),{status,technicianId,revision,updatedAt:stamp()});
-  batch.set(doc(d,`incidents/case/events/${revision}`),event(status,technicianId,uid,note));
+  batch.set(doc(d,`incidents/case/events/${revision}`),{...event(status,technicianId,uid,note), ...(evidence ? {evidence} : {})});
+  for (const participant of new Set([uid, ...[uid === 'admin' ? current.creatorId : null,technicianId].filter(Boolean)])) {
+    batch.set(doc(d,'incidents/case/participants',participant), {name:'Persona de prueba'});
+  }
   return batch.commit();
 }
 async function seedState(status,technicianId=null) {
@@ -40,11 +43,12 @@ test('usuario nuevo puede registrarse reportante',()=>assertSucceeds(setDoc(doc(
 test('perfil admite nombre pero no rol',async()=>{await assertSucceeds(updateDoc(doc(db('reporter'),'users/reporter'),{name:'Nombre actualizado'}));await assertFails(updateDoc(doc(db('reporter'),'users/reporter'),{role:'administrador'}));});
 test('admin cambia rol ajeno pero no el propio',async()=>{await assertSucceeds(updateDoc(doc(db('admin'),'users/other'),{role:'tecnico'}));await assertFails(updateDoc(doc(db('admin'),'users/admin'),{role:'reportante'}));});
 test('catálogo restringido a administrador',async()=>{await assertFails(setDoc(doc(db('reporter'),'categories/red'),{name:'Red',active:true}));await assertSucceeds(setDoc(doc(db('admin'),'categories/red'),{name:'Red',active:true}));});
-test('creación atómica con consecutivo e historial',async()=>{
+for (const priority of ['baja','media','alta','critica','invalida']) test('prioridad inicial e historial: '+priority,async()=>{
   const d=db('reporter'), b=writeBatch(d);
   b.set(doc(d,'counters/incidents'),{value:1,lastId:'new'});
-  b.set(doc(d,'incidents/new'),incident());b.set(doc(d,'incidents/new/events/0'),event());
-  await assertSucceeds(b.commit());
+  b.set(doc(d,'incidents/new'),incident({priority}));b.set(doc(d,'incidents/new/events/0'),{...event(),priority});
+  b.set(doc(d,'incidents/new/participants/reporter'), {name:'Persona de prueba'});
+  await (priority === 'invalida' ? assertFails : assertSucceeds)(b.commit());
 });
 test('no permite crear sin contador ni auditoría',()=>assertFails(setDoc(doc(db('reporter'),'incidents/new'),incident())));
 test('no permite modificar estado sin historial',()=>assertFails(updateDoc(doc(db('admin'),'incidents/case'),{status:'enRevision',revision:1,updatedAt:stamp()})));
@@ -59,18 +63,20 @@ test('ni admin ni otro técnico pueden iniciar atención',async()=>{
   await seedState('asignada','tech');await assertFails(change('admin','enAtencion','tech'));
   const d=db('tech2'),b=writeBatch(d);b.update(doc(d,'incidents/case'),{status:'enAtencion',revision:1,updatedAt:stamp()});b.set(doc(d,'incidents/case/events/1'),event('enAtencion','tech','tech2'));await assertFails(b.commit());
 });
-test('resolver exige solución de al menos diez caracteres',async()=>{await seedState('enAtencion','tech');await assertFails(change('tech','resuelta','tech',''));});
+test('resolver exige solución de al menos tres caracteres',async()=>{await seedState('enAtencion','tech');await assertFails(change('tech','resuelta','tech',''));});
 test('no se puede cerrar directamente un reporte',()=>assertFails(change('admin','cerrada')));
 test('no se asigna a un reportante',async()=>{await seedState('enRevision');await assertFails(change('admin','asignada','other'));});
 test('solo creador cancela antes de asignación',async()=>{await assertSucceeds(change('reporter','cancelada'));await seedState('asignada','tech');await assertFails(change('reporter','cancelada','tech'));});
 test('reapertura limpia responsable y conserva historial',async()=>{await seedState('cerrada','tech');await assertSucceeds(change('admin','reabierta'));});
 test('auditoría inmutable y no eliminable',async()=>{await assertFails(updateDoc(doc(db('admin'),'incidents/case/events/0'),{note:'Cambio malicioso'}));await assertFails(deleteDoc(doc(db('admin'),'incidents/case')));});
 test('comentario registra autor real',async()=>{
+ await seedState('asignada','tech');
  const d=db('reporter');await assertSucceeds(setDoc(doc(d,'incidents/case/comments/a'),{authorId:'reporter',at:stamp(),text:'Información adicional.',evidence:null}));
  await assertFails(setDoc(doc(d,'incidents/case/comments/b'),{authorId:'admin',at:stamp(),text:'Autor falsificado.',evidence:null}));
 });
 test('caso cerrado bloquea nuevos comentarios',async()=>{await seedState('cerrada');await assertFails(setDoc(doc(db('reporter'),'incidents/case/comments/a'),{authorId:'reporter',at:stamp(),text:'Información adicional.',evidence:null}));});
 test('Storage valida propietario, tipo, tamaño y lectura privada',async()=>{
+ await seedState('asignada','tech');
  const mine=env.authenticatedContext('reporter').storage(), other=env.authenticatedContext('other').storage();
  const path='incidents/case/reporter/photo.png';
  await assertSucceeds(uploadBytes(ref(mine,path),new Uint8Array([137,80,78,71]),{contentType:'image/png'}));
@@ -92,4 +98,31 @@ test('clasificar conserva estado y registra prioridad',async()=>{
 });
 test('categoría inactiva no permite asignar',async()=>{
  await seedState('enRevision');await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'categories/luz'),{active:false}));await assertFails(change('admin','asignada','tech'));
+});
+
+test('los participantes solo comparten nombres verificados dentro de su caso', async () => {
+  const path = 'incidents/case/participants/reporter';
+  await assertSucceeds(setDoc(doc(db('reporter'), path), {name:'Persona de prueba'}));
+  await assertFails(setDoc(doc(db('reporter'), path), {name:'Nombre inventado'}));
+  await assertFails(getDoc(doc(db('other'), path)));
+  await assertSucceeds(getDoc(doc(db('admin'), path)));
+});
+
+test('aceptación directa, traspaso y resolución con tres caracteres',async()=>{
+ await assertSucceeds(change('tech','enAtencion','tech'));
+ await assertSucceeds(change('tech','asignada','admin'));
+ await assertSucceeds(change('admin','enAtencion','admin'));
+ await assertFails(change('admin','resuelta','admin','Fin','incidents/case/tech/ajena.jpg'));
+ await assertSucceeds(change('admin','resuelta','admin','Fin','incidents/case/admin/solucion.jpg'));
+});
+test('alta requiere administrador y seguimiento requiere asignación',async()=>{
+ const d=db('reporter');
+ await assertFails(setDoc(doc(d,'incidents/case/comments/a'),{authorId:'reporter',at:stamp(),text:'ABC',evidence:null}));
+ await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'incidents/case'),{priority:'alta'}));
+ await assertFails(change('tech','enAtencion','tech'));
+});
+test('bandeja técnica incluye pendientes de baja y media',async()=>{
+ const {or,and}=await import('firebase/firestore');
+ const q=query(collection(db('tech'),'incidents'),or(where('creatorId','==','tech'),where('technicianId','==','tech'),and(where('technicianId','==',null),where('priority','in',['baja','media']),where('status','in',['reportada','enRevision','reabierta']))));
+ await assertSucceeds(getDocs(q));
 });

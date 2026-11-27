@@ -63,8 +63,8 @@ class _AdminPageState extends State<AdminPage> {
                   onPressed: busy
                       ? null
                       : () {
-                          if (requiredText(name.text, 2, 80) != null) {
-                            message(context, 'Ingrese de 2 a 80 caracteres.');
+                          if (requiredText(name.text, 3, 80) != null) {
+                            message(context, 'Ingrese de 3 a 80 caracteres.');
                             return;
                           }
                           perform(() async {
@@ -130,7 +130,7 @@ class _AdminPageState extends State<AdminPage> {
                                                             if (requiredText(
                                                                   controller
                                                                       .text,
-                                                                  2,
+                                                                  3,
                                                                   80,
                                                                 ) ==
                                                                 null) {
@@ -225,7 +225,7 @@ class _AdminPageState extends State<AdminPage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        u.name,
+                                        personLabel(u.name, u.id),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -248,7 +248,7 @@ class _AdminPageState extends State<AdminPage> {
                                         .map(
                                           (r) => DropdownMenuItem(
                                             value: r,
-                                            child: Text(r.name),
+                                            child: Text(r.label),
                                           ),
                                         )
                                         .toList(),
@@ -266,7 +266,7 @@ class _AdminPageState extends State<AdminPage> {
                                                   'Cambiar permisos',
                                                 ),
                                                 content: Text(
-                                                  '¿Asignar el rol ${role.name} a ${u.name}? Si deja de ser técnico, reasigne primero sus casos pendientes.',
+                                                  '¿Asignar el rol ${role.label} a ${personLabel(u.name, u.id, fallback: u.email)}? Si deja de ser técnico, reasigne primero sus casos pendientes.',
                                                 ),
                                                 actions: [
                                                   TextButton(
